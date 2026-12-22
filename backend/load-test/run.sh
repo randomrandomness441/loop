@@ -21,7 +21,7 @@ mkdir -p "$OUT"
 docker compose -f ../docker-compose.yml exec -T db psql -U app -d postgres -q \
     -c 'DROP DATABASE IF EXISTS app_load WITH (FORCE)' -c 'CREATE DATABASE app_load'
 
-"$JAVA_HOME/bin/java" -jar target/app-0.0.1-SNAPSHOT.jar --server.port=8081 \
+"${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar target/app-0.0.1-SNAPSHOT.jar --server.port=8081 \
     --spring.datasource.url=jdbc:postgresql://localhost:5432/app_load \
     --booking.hold-duration=${HOLD_SECONDS}s --booking.payment-duration=${PAYMENT_SECONDS}s \
     "--booking.cleanup-schedule=$SCHEDULE" > "$OUT/app.log" 2>&1 &

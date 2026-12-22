@@ -1,7 +1,16 @@
-export JAVA_HOME := /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+# Uses your own JAVA_HOME if it is set. If not, uses Homebrew's Java 21 when it is installed.
+HOMEBREW_JAVA := /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+ifneq ($(wildcard $(HOMEBREW_JAVA)),)
+export JAVA_HOME ?= $(HOMEBREW_JAVA)
+endif
+
+# First time only: local settings and frontend packages
+setup:
+	[ -f .env ] || cp .env.example .env
+	cd frontend && npm ci
 
 db:
-	colima status >/dev/null 2>&1 || colima start
+	docker info >/dev/null 2>&1 || colima start
 	docker compose up -d --wait
 
 backend:
@@ -23,4 +32,4 @@ reset-db:
 	docker compose down -v
 	$(MAKE) db
 
-.PHONY: db backend frontend test load-test reset-db
+.PHONY: setup db backend frontend test load-test reset-db

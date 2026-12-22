@@ -26,7 +26,11 @@ export default function ClinicPage({ userId, clinic, onBack }) {
   const selected = slots.items.find((slot) => slot.id === selectedId && slot.status === 'AVAILABLE')
   const [holding, setHolding] = useState(false) // true while the hold request runs
   const [holdError, setHoldError] = useState(null)
-  const [mySlot, setMySlot] = useState(null) // the slot the user is holding or paying for
+  const [keptSlot, setMySlot] = useState(null)
+  // The slot the user is holding or paying for. If the list shows it is booked, it was
+  // booked in another tab, and there is no hold left to count down.
+  const bookedElsewhere = slots.items.some((slot) => slot.id === keptSlot?.id && slot.status === 'BOOKED')
+  const mySlot = bookedElsewhere && !paymentOpen ? null : keptSlot
   const [paymentLost, setPaymentLost] = useState(false) // true once a payment request got no answer
   const { secondsLeft, startCountdown } = useCountdown()
   const [message, setMessage] = useState(null)
@@ -44,7 +48,12 @@ export default function ClinicPage({ userId, clinic, onBack }) {
 
   // Used by both screens. Go to the slots at once; only loading them waits for the release.
   function timeIsUp() {
-    forgetMySlot(expiredMessage(mySlot), releaseSlot(mySlot.id, userId))
+    const release = releaseSlot(mySlot.id, userId)
+    forgetMySlot(expiredMessage(mySlot), release)
+    // The same user may have booked it in another tab. Then "not charged" would be wrong.
+    release.then((slot) => {
+      if (slot?.status === 'BOOKED') setMessage(null)
+    })
   }
 
   // Each time slots are loaded: the server knows best whether one of them is ours.

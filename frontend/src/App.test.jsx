@@ -566,3 +566,27 @@ test('a slot held by the same user in another tab can be continued here', async 
   expect(screen.getByRole('heading', { name: 'Confirm your slot' })).toBeTruthy()
   expect(countdown()).toBe('5:00')
 })
+
+// ---- The same user in two tabs ----
+
+test('slot booked in another tab: the timer box goes away, and nobody claims it expired', async () => {
+  answers[LIST] = pageOf(heldSlot)
+  await openClinic()
+  expect(screen.getByRole('timer')).toBeTruthy()
+  answers[LIST] = pageOf(bookedSlot)
+  await wait(2)
+  expect(screen.queryByRole('timer')).toBeNull()
+  await wait(500)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByText('Booked')).toBeTruthy()
+})
+
+test('slot booked in another tab while the payment screen is open: at zero it does not say "not charged"', async () => {
+  await openHold()
+  answers[RELEASE] = ok(bookedSlot)
+  answers[LIST] = pageOf(bookedSlot)
+  await wait(480)
+  await wait(0)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByText('Booked')).toBeTruthy()
+})

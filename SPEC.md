@@ -24,6 +24,7 @@ One slot is for one patient. Clicking a slot only highlights it in the browser; 
 - Payment window reaches zero while a request is running: no redirect. Show "Confirming your payment..." and wait for the answer.
 - If an answer is lost (network failure), the UI asks `GET /api/slots/{id}` what happened. It never claims "not charged" while the result is unknown.
 - The backend checks every deadline itself. On a 409 the UI goes to the clinic page with the server's message.
+- If the same user booked the slot in another tab, the timer box goes away and no expiry message is shown.
 - If the user reloads the browser, they return to the start. Their slot is marked as theirs, and clicking it continues with the time that was left.
 
 # Data model
