@@ -137,6 +137,8 @@ Lists take `page` (from 0) and `size` (default 20, max 100). Invalid values retu
 - Finishing with success without an active payment window: "Your payment arrived too late and the slot was released. You will be refunded." (The refund is only this message.)
 - Finishing with failure without an active payment window: "Your payment time is up. You have not been charged. Please pick a slot again."
 
+The clinic page refreshes its slots every 2 seconds, so every user sees changes made by others. Clicking a selected slot again unselects it, and a selected slot that somebody else takes is no longer selected.
+
 After a 409 the UI shows the message on the clinic page and reloads the slots.
 
 # Test cases
@@ -206,4 +208,3 @@ Many simulated users (Gatling) browse, race for a few popular slots, abandon hol
 - Doctor schedules (doctor service), and several doctors at one clinic at the same time
 - Admin screens; creating clinics, doctors or slots in the UI
 - Notifications
-- Live slot updates (slots refresh on page load and after an action)

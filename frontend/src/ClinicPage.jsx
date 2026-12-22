@@ -18,12 +18,15 @@ function releaseSlot(slotId, userId) {
 
 export default function ClinicPage({ userId, clinic, onBack }) {
   const [page, setPage] = useState(0)
-  const slots = useList(`/clinics/${clinic.id}/slots?page=${page}`, userId, findMySlot)
-  const [selected, setSelected] = useState(null) // the highlighted slot
+  const [paymentOpen, setPaymentOpen] = useState(false) // true while the payment screen is shown
+  // The slots refresh every 2 seconds while they are on the screen.
+  const slots = useList(`/clinics/${clinic.id}/slots?page=${page}`, userId, findMySlot, paymentOpen ? 0 : 2000)
+  const [selectedId, setSelectedId] = useState(null) // the highlighted slot
+  // Taken from the newest list, so it is no longer selected once somebody else takes it.
+  const selected = slots.items.find((slot) => slot.id === selectedId && slot.status === 'AVAILABLE')
   const [holding, setHolding] = useState(false) // true while the hold request runs
   const [holdError, setHoldError] = useState(null)
   const [mySlot, setMySlot] = useState(null) // the slot the user is holding or paying for
-  const [paymentOpen, setPaymentOpen] = useState(false) // true while the payment screen is shown
   const [paymentLost, setPaymentLost] = useState(false) // true once a payment request got no answer
   const { secondsLeft, startCountdown } = useCountdown()
   const [message, setMessage] = useState(null)
@@ -59,13 +62,24 @@ export default function ClinicPage({ userId, clinic, onBack }) {
 
   function changePage(newPage) {
     setPage(newPage)
-    setSelected(null)
+    setSelectedId(null)
     setHoldError(null)
     setMessage(null)
   }
 
+  // Continues with the user's own slot. It may have been held in another tab.
+  function openMySlot(slot) {
+    if (mySlot?.id !== slot.id) {
+      setMySlot(slot)
+      startCountdown(slot.secondsLeft)
+      setPaymentLost(false)
+    }
+    setPaymentOpen(true)
+  }
+
+  // Clicking the selected slot again unselects it.
   function selectSlot(slot) {
-    setSelected(slot)
+    setSelectedId(slot.id === selectedId ? null : slot.id)
     setHoldError(null)
     setMessage(null)
   }
@@ -74,7 +88,7 @@ export default function ClinicPage({ userId, clinic, onBack }) {
   // With a promise, the slots are loaded when that promise is done.
   function showSlots(newMessage, waitFor) {
     setPaymentOpen(false)
-    setSelected(null)
+    setSelectedId(null)
     setMessage(newMessage)
     slots.reload(waitFor)
     window.scrollTo(0, 0)
@@ -161,7 +175,7 @@ export default function ClinicPage({ userId, clinic, onBack }) {
                   slot={slot}
                   selected={selected?.id === slot.id}
                   disabled={holding}
-                  onClick={() => (slot.mine ? setPaymentOpen(true) : selectSlot(slot))}
+                  onClick={() => (slot.mine ? openMySlot(slot) : selectSlot(slot))}
                 />
               </li>
             ))}
@@ -216,7 +230,7 @@ function SlotButton({ slot, selected, disabled, onClick }) {
 
 function statusText(slot) {
   if (slot.status === 'AVAILABLE') return 'Available'
-  if (slot.status === 'BOOKED') return slot.mine ? 'Your booking' : 'Booked'
+  if (slot.status === 'BOOKED') return 'Booked'
   if (!slot.mine) return 'On hold' // HELD or PAYING by somebody else
   return slot.status === 'PAYING' ? 'Payment in progress' : 'Held for you'
 }

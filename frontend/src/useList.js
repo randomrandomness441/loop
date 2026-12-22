@@ -5,7 +5,9 @@ const LOADING = { items: [], hasNext: false, loading: true, error: null }
 
 // Loads one page of a list. It loads again when the path or user changes,
 // or when reload() is called. onLoaded(items) is optional and runs after each load.
-export function useList(path, userId, onLoaded) {
+// With refreshMs, the list is also updated quietly in the background, so changes
+// made by other users appear without a page refresh.
+export function useList(path, userId, onLoaded, refreshMs) {
   const [reloadCount, setReloadCount] = useState(0)
   const [waitFor, setWaitFor] = useState(null) // a promise to wait for before loading
   const [result, setResult] = useState({ request: null, list: LOADING })
@@ -42,6 +44,31 @@ export function useList(path, userId, onLoaded) {
       ignore = true
     }
   }, [path, userId, request, waitFor])
+
+  // The quiet refresh: no "Loading...", and a failed refresh keeps the list as it is.
+  useEffect(() => {
+    if (!refreshMs || list.loading) return
+    let ignore = false
+    let busy = false // one request at a time, so an old answer cannot replace a newer one
+
+    async function refresh() {
+      if (busy) return
+      busy = true
+      try {
+        const data = await api(path, { userId })
+        if (!ignore) setResult({ request, list: { items: data.items, hasNext: data.hasNext, loading: false, error: null } })
+      } catch {
+        // try again next time
+      }
+      busy = false
+    }
+    const timer = setInterval(refresh, refreshMs)
+
+    return () => {
+      ignore = true
+      clearInterval(timer)
+    }
+  }, [path, userId, request, list.loading, refreshMs])
 
   // Shows "Loading..." at once. With a promise, the request is sent when that promise is done.
   function reload(promise = null) {

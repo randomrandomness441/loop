@@ -105,6 +105,13 @@ function expectClinicPage(message, listCount = 2) {
   expect(countRequests(LIST)).toBe(listCount)
 }
 
+// For tests where the clinic page was open long enough to refresh the slots by itself.
+function expectClinicPageAfterRelease(message) {
+  expectClinicPage(message, countRequests(LIST))
+  const names = requests.map((request) => request.name)
+  expect(names[names.indexOf(RELEASE) + 1]).toBe(LIST)
+}
+
 function expectBooked() {
   expect(screen.getByRole('heading', { name: 'Slot booked' })).toBeTruthy()
 }
@@ -224,9 +231,10 @@ test('payment screen at zero: release is sent once, as this user, before the slo
   expect(countRequests(RELEASE)).toBe(0)
   await wait(1)
   await wait(10)
-  expectClinicPage(HOLD_EXPIRED)
+  expectClinicPageAfterRelease(HOLD_EXPIRED)
   expect(countRequests(RELEASE)).toBe(1)
-  expect(requests.slice(-2)).toEqual([
+  const release = requests.findIndex((request) => request.name === RELEASE)
+  expect(requests.slice(release, release + 2)).toEqual([
     { name: RELEASE, userId: '1' },
     { name: LIST, userId: '1' },
   ])
@@ -238,9 +246,8 @@ test('clinic page at zero: release is sent once, before the slots are loaded', a
   answers[LIST] = pageOf(freeSlot)
   await wait(100)
   await wait(10)
-  expectClinicPage(PAYMENT_EXPIRED)
+  expectClinicPageAfterRelease(PAYMENT_EXPIRED)
   expect(countRequests(RELEASE)).toBe(1)
-  expect(requests.slice(-2).map((request) => request.name)).toEqual([RELEASE, LIST])
 })
 
 test('a release that hangs does not hold up the redirect, and the slots load after 2 seconds', async () => {
@@ -294,7 +301,7 @@ test('going back during a hold keeps the timer box, and zero shows the message a
   expect(countdown()).toBe('0:01')
   answers[LIST] = pageOf(freeSlot)
   await wait(1)
-  expectClinicPage(HOLD_EXPIRED, 3)
+  expectClinicPageAfterRelease(HOLD_EXPIRED)
 })
 
 test('going back while paying keeps the timer box, with the payment message at zero', async () => {
@@ -304,7 +311,7 @@ test('going back while paying keeps the timer box, with the payment message at z
   expect(countdown()).toBe('3:00')
   answers[LIST] = pageOf(freeSlot)
   await wait(180)
-  expectClinicPage(PAYMENT_EXPIRED, 3)
+  expectClinicPageAfterRelease(PAYMENT_EXPIRED)
 })
 
 test('after a browser reload the timer box comes back from the slot list, and Continue opens the payment', async () => {
@@ -501,10 +508,12 @@ test('every booking of the user is marked, and another free slot can still be pi
     freeSlot,
   )
   await openClinic()
-  expect(screen.getAllByText('Your booking')).toHaveLength(2)
+  const booked = screen.getAllByRole('button', { name: /Booked/ })
+  expect(booked).toHaveLength(3) // same text for everyone; the user's own two are highlighted
+  expect(booked.filter((button) => button.classList.contains('mine'))).toHaveLength(2)
   const onHold = screen.getAllByRole('button', { name: /On hold/ })
   expect(onHold.map((button) => button.disabled)).toEqual([true, true])
-  expect(screen.getByRole('button', { name: /Booked/ }).disabled).toBe(true)
+  expect(booked.every((button) => button.disabled)).toBe(true)
 
   await click(/10:00 - 10:30/)
   expect(countRequests(HOLD)).toBe(0) // clicking a slot only highlights it
@@ -517,4 +526,43 @@ test('switching user closes the payment screen and loads the slots as the new us
   await pickUser(2)
   expect(screen.queryByRole('timer')).toBeNull()
   expect(requests.at(-1)).toEqual({ name: LIST, userId: '2' })
+})
+
+// ---- Selecting, and changes made by other users ----
+
+test('clicking the selected slot again unselects it', async () => {
+  await openClinic()
+  await click(/10:00 - 10:30/)
+  expect(screen.getByText('Selected')).toBeTruthy()
+  await click(/10:00 - 10:30/)
+  expect(screen.getByText('Available')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Hold' })).toBeNull()
+})
+
+test('changes made by another user appear without a page refresh', async () => {
+  await openClinic()
+  const other = { ...freeSlot, mine: false }
+  for (const [status, text] of [['HELD', 'On hold'], ['PAYING', 'On hold'], ['BOOKED', 'Booked'], ['AVAILABLE', 'Available']]) {
+    answers[LIST] = pageOf({ ...other, status })
+    await wait(2)
+    expect(screen.getByText(text)).toBeTruthy()
+  }
+})
+
+test('a selected slot that another user takes is no longer selected', async () => {
+  await openClinic()
+  await click(/10:00 - 10:30/)
+  answers[LIST] = pageOf({ ...freeSlot, status: 'HELD' })
+  await wait(2)
+  expect(screen.getByText('On hold')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Hold' })).toBeNull()
+})
+
+test('a slot held by the same user in another tab can be continued here', async () => {
+  await openClinic()
+  answers[LIST] = pageOf({ ...heldSlot, secondsLeft: 300 })
+  await wait(2)
+  await click(/Held for you/)
+  expect(screen.getByRole('heading', { name: 'Confirm your slot' })).toBeTruthy()
+  expect(countdown()).toBe('5:00')
 })
