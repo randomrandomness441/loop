@@ -1,7 +1,10 @@
 package com.example.app;
 
 import java.time.Duration;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -16,6 +19,8 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 class BookingService {
+
+    private static final DateTimeFormatter DAY_AND_TIME = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH);
 
     private final SlotRepository slots;
     private final UserService userService;
@@ -39,8 +44,9 @@ class BookingService {
         Slot requested = locked.stream().filter(slot -> slot.getId() == slotId).findFirst()
                 .orElseThrow(BookingService::slotNotFound);
 
-        if (slots.hasOverlappingBooking(slotId, userId)) {                        // 3
-            throw conflict("You already have a booking at this time.");
+        List<Slot> overlapping = slots.findOverlappingBookings(slotId, userId);   // 3
+        if (!overlapping.isEmpty()) {
+            throw conflict("You already have a booking at this time: " + describe(overlapping.getFirst()) + ".");
         }
         if (requested.isActiveFor(userId)) {                                      // 4
             return SlotResponse.from(requested, userId);
@@ -108,6 +114,13 @@ class BookingService {
 
     private Slot load(long slotId) {
         return slots.findWithClinicAndDoctor(slotId).orElseThrow(BookingService::slotNotFound);
+    }
+
+    /** For example "Lakeside Clinic, 23 Dec, 12:00 (Asia/Kolkata)", in the clinic's own time zone. */
+    private static String describe(Slot slot) {
+        Clinic clinic = slot.getClinic();
+        String time = slot.getStartsAt().atZone(ZoneId.of(clinic.getTimeZone())).format(DAY_AND_TIME);
+        return clinic.getName() + ", " + time + " (" + clinic.getTimeZone() + ")";
     }
 
     private static ResponseStatusException slotNotFound() {

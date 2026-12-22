@@ -40,13 +40,14 @@ interface SlotRepository extends JpaRepository<Slot, Long> {
             ORDER BY s.id""")
     List<Slot> lockRequestedAndActive(long slotId, long userId);
 
-    /** True if the user has a booked slot that shares some time with the requested one. */
+    /** The user's booked slots that share some time with the requested one, earliest first. */
     @Query("""
-            SELECT COUNT(booked) > 0 FROM Slot booked, Slot requested
+            SELECT booked FROM Slot booked, Slot requested
             WHERE requested.id = :slotId
               AND booked.userId = :userId AND booked.status = BOOKED
-              AND booked.startsAt < requested.endsAt AND requested.startsAt < booked.endsAt""")
-    boolean hasOverlappingBooking(long slotId, long userId);
+              AND booked.startsAt < requested.endsAt AND requested.startsAt < booked.endsAt
+            ORDER BY booked.startsAt""")
+    List<Slot> findOverlappingBookings(long slotId, long userId);
 
     /** Frees the user's other slot, unless a payment for it is still in progress. */
     @Modifying(clearAutomatically = true)

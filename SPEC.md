@@ -131,7 +131,7 @@ Lists take `page` (from 0) and `size` (default 20, max 100). Invalid values retu
 
 409 messages:
 - Slot held or booked by someone else: "This slot was just taken. Please pick another."
-- User has a booking that overlaps this slot: "You already have a booking at this time."
+- User has a booking that overlaps this slot: "You already have a booking at this time: Lakeside Clinic, 23 Dec, 12:00 (Asia/Kolkata)." It names the earliest booking that overlaps, in the time zone of that clinic, because the same moment can look like a different time at the clinic the user is viewing.
 - Slot has started: "This slot has already started."
 - User has a payment in progress for another slot: "You have a payment in progress. Please finish it first."
 - Starting a payment without an active hold: "Your hold expired. You have not been charged. Please pick a slot again."

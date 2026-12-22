@@ -39,7 +39,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BookingApiTest {
 
     static final String TAKEN = "This slot was just taken. Please pick another.";
-    static final String OVERLAPS = "You already have a booking at this time.";
     static final String STARTED = "This slot has already started.";
     static final String PAYING = "You have a payment in progress. Please finish it first.";
     static final String REFUND = "Your payment arrived too late and the slot was released. You will be refunded.";
@@ -370,12 +369,26 @@ class BookingApiTest {
 
     @Test
     void case23_slotOverlappingABookingAtAnotherClinicCannotBeHeld() throws Exception {
+        long booked = data.freeSlotIn("1 day");
+        data.book(booked, userA);
+        long overlapping = data.freeSlotAtOtherClinicIn("1 day 15 minutes");
+        // The message names the booking in its own clinic's time zone, not the one of the requested slot
+        String bookedTime = db.sql("""
+                SELECT to_char(starts_at AT TIME ZONE 'Asia/Kathmandu', 'FMDD Mon, HH24:MI') FROM slots WHERE id = :id""")
+                .param("id", booked).query(String.class).single();
+
+        assertConflict(hold(userA, overlapping), "You already have a booking at this time: Test Clinic, "
+                + bookedTime + " (Asia/Kathmandu).");
+
+        assertThat(data.slot(overlapping).status()).isEqualTo("AVAILABLE");
+    }
+
+    @Test
+    void case23_anotherUserCanHoldASlotAtTheSameTime() throws Exception {
         data.book(data.freeSlotIn("1 day"), userA);
         long overlapping = data.freeSlotAtOtherClinicIn("1 day 15 minutes");
 
-        assertConflict(hold(userA, overlapping), OVERLAPS);
-
-        assertThat(data.slot(overlapping).status()).isEqualTo("AVAILABLE");
+        hold(userB, overlapping).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("HELD"));
     }
 
     @Test

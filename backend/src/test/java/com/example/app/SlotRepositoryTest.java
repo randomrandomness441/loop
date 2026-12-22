@@ -159,9 +159,9 @@ class SlotRepositoryTest {
         long justAfter = data.freeSlotIn("1 day 30 minutes");
         long overlapping = data.freeSlotAtOtherClinicIn("1 day 15 minutes");
 
-        assertThat(slots.hasOverlappingBooking(overlapping, userA)).isTrue();
-        assertThat(slots.hasOverlappingBooking(justAfter, userA)).isFalse();
-        assertThat(slots.hasOverlappingBooking(overlapping, userB)).isFalse();
+        assertThat(slots.findOverlappingBookings(overlapping, userA)).hasSize(1);
+        assertThat(slots.findOverlappingBookings(justAfter, userA)).isEmpty();
+        assertThat(slots.findOverlappingBookings(overlapping, userB)).isEmpty();
     }
 
     @Test
@@ -169,7 +169,7 @@ class SlotRepositoryTest {
         data.hold(data.freeSlotIn("1 day"), userA);
         long overlapping = data.freeSlotAtOtherClinicIn("1 day 15 minutes");
 
-        assertThat(slots.hasOverlappingBooking(overlapping, userA)).isFalse();
+        assertThat(slots.findOverlappingBookings(overlapping, userA)).isEmpty();
     }
 
     @Test

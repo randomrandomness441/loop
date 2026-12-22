@@ -95,8 +95,10 @@ public class BookingSimulation extends Simulation {
     String record(String body, Session session) {
         Matcher detail = DETAIL.matcher(body);
         if (detail.find()) {
-            conflicts.computeIfAbsent(detail.group(1), message -> new AtomicInteger()).incrementAndGet();
-            return KNOWN_CONFLICTS.contains(detail.group(1)) ? "ok" : "unexpected: " + body;
+            // This message also names the booking. Leave that out, so that all of them are counted together
+            String message = detail.group(1).replaceFirst("^(You already have a booking at this time): .*", "$1.");
+            conflicts.computeIfAbsent(message, key -> new AtomicInteger()).incrementAndGet();
+            return KNOWN_CONFLICTS.contains(message) ? "ok" : "unexpected: " + body;
         }
         Matcher status = STATUS.matcher(body);
         Matcher slotId = SLOT_ID.matcher(body);
