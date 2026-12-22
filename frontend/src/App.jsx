@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import ClinicList from './ClinicList'
-import ClinicPage from './ClinicPage'
+import BookingArea from './BookingArea'
 import { ListStatus } from './ListParts'
 import { useList } from './useList'
 
@@ -31,12 +30,9 @@ export default function App() {
       <main>
         <ListStatus list={users} emptyText="There are no users yet." />
         {users.items.length > 0 && !userId && <p>Choose who you are at the top of the page to start.</p>}
-        {userId && !clinic && <ClinicList onOpen={setClinic} />}
-        {/* A new key makes React start the page again, so switching user
+        {/* A new key makes React start again, so switching user
             also closes the previous user's payment screen. */}
-        {userId && clinic && (
-          <ClinicPage key={userId} userId={userId} clinic={clinic} onBack={() => setClinic(null)} />
-        )}
+        {userId && <BookingArea key={userId} userId={userId} clinic={clinic} setClinic={setClinic} />}
       </main>
     </>
   )

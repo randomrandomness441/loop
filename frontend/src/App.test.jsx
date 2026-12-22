@@ -590,3 +590,52 @@ test('slot booked in another tab while the payment screen is open: at zero it do
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByText('Booked')).toBeTruthy()
 })
+
+// ---- The timer box on every page ----
+
+const otherClinic = { ...clinic, id: 2, name: 'Other Clinic' }
+const OTHER_LIST = 'GET /api/clinics/2/slots?page=0'
+
+async function holdThenOpenClinicList() {
+  answers['GET /api/clinics?page=0'] = pageOf(clinic, otherClinic)
+  answers[OTHER_LIST] = pageOf({ ...freeSlot, id: 8, clinicId: 2 })
+  await openHold()
+  answers[LIST] = pageOf(heldSlot)
+  await click(/Back to slots/)
+  await click('Back to clinics')
+  expect(screen.getByRole('heading', { name: 'Choose a clinic' })).toBeTruthy()
+}
+
+test('the timer box stays on the clinic list and on another clinic, and Continue opens the right slot', async () => {
+  await holdThenOpenClinicList()
+  await wait(60)
+  expect(countdown()).toBe('7:00')
+  await click(/Other Clinic/)
+  await wait(60)
+  expect(screen.getByRole('heading', { name: 'Other Clinic' })).toBeTruthy()
+  expect(countdown()).toBe('6:00')
+
+  await click('Continue')
+  expect(screen.getByText('Test Clinic, 1 Test Road')).toBeTruthy()
+  await click(/Back to slots/)
+  expect(screen.getByRole('heading', { name: 'Test Clinic' })).toBeTruthy()
+})
+
+test('time runs out on the clinic list: message there, and the slot is released once', async () => {
+  await holdThenOpenClinicList()
+  await wait(480)
+  expect(screen.getByRole('alert').textContent).toBe(HOLD_EXPIRED)
+  expect(screen.queryByRole('timer')).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Choose a clinic' })).toBeTruthy()
+  expect(countRequests(RELEASE)).toBe(1)
+})
+
+test('a slot held by the same user in another tab shows the timer box here too', async () => {
+  await openClinic()
+  expect(screen.queryByRole('timer')).toBeNull()
+  answers[LIST] = pageOf({ ...heldSlot, secondsLeft: 300 })
+  await wait(2)
+  expect(countdown()).toBe('5:00')
+  await wait(100)
+  expect(countdown()).toBe('3:20') // the refresh does not restart it
+})

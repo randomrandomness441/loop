@@ -16,7 +16,7 @@ One slot is for one patient. Clicking a slot only highlights it in the browser; 
 
 ## When time runs out
 - A clearly visible timer box counts down the time left, first for the hold and then for the payment window. It does not block the page.
-- If the user goes back to the clinic page during a hold, the timer box stays visible there, with a button to continue. At zero it disappears, the same message is shown and the slots are reloaded.
+- If the user leaves the payment screen during a hold, the timer box stays visible on every page (clinic list, any clinic), with a button to continue. At zero it disappears and the same message is shown on the page they are on.
 - The browser's own countdown triggers the redirect. It does not wait for the cleanup job or any server answer. At the same moment it sends the release request, then loads the slots. If the release request fails, nothing is shown: the cleanup job frees the row.
 - Browsers slow down timers in hidden tabs, so the deadline is also checked the moment the user returns to the tab.
 - Hold reaches zero: the user is sent to the clinic page automatically with "Your hold expired. You have not been charged. Please pick a slot again." The slots are reloaded.
